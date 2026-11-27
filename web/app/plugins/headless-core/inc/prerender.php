@@ -180,12 +180,84 @@ function headless_core_seo_head_html(array $seo): string
 }
 
 /**
+ * SPA archive / dedicated React routes that are valid even without a matching WP post.
+ *
+ * @return list<string>
+ */
+function headless_core_seo_spa_archive_paths(): array
+{
+    return [
+        '/',
+        '/savings-products',
+        '/loan-products',
+        '/services',
+        '/events',
+        '/membership',
+        '/contact-us',
+        '/news',
+        '/portsacco-paybill',
+    ];
+}
+
+function headless_core_seo_path_is_known_spa_route(string $path): bool
+{
+    $normalized = '/' . strtolower(trim((string) parse_url($path, PHP_URL_PATH), '/'));
+    if ($normalized === '/') {
+        return true;
+    }
+
+    foreach (headless_core_seo_spa_archive_paths() as $known) {
+        if ($normalized === $known) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+/**
+ * Whether the public SPA should answer this path with HTTP 404.
+ */
+function headless_core_seo_should_404(string $path): bool
+{
+    if (headless_core_seo_path_is_known_spa_route($path)) {
+        return false;
+    }
+
+    $post = headless_core_seo_resolve_post_by_route($path);
+
+    return ! ($post instanceof WP_Post);
+}
+
+/**
+ * Minimal crawlable 404 <head> for unknown routes.
+ */
+function headless_core_seo_404_head_html(): string
+{
+    $site = function_exists('headless_core_seo_site_name')
+        ? headless_core_seo_site_name()
+        : (string) get_bloginfo('name');
+    $title = '404 — Page not found';
+    if ($site !== '') {
+        $title .= ' | ' . $site;
+    }
+
+    return '<title>' . esc_html($title) . '</title>' . "\n    "
+        . '<meta name="robots" content="noindex, follow" />' . "\n    "
+        . '<meta name="description" content="' . esc_attr__('The page you requested could not be found on Ports DT Sacco.', 'headless-core') . '" />';
+}
+
+/**
  * Build (and cache) the <head> HTML for a given frontend route.
  */
 function headless_core_seo_head_for_path(string $path): string
 {
     $post = headless_core_seo_resolve_post_by_route($path);
     if (! $post instanceof WP_Post) {
+        if (headless_core_seo_should_404($path)) {
+            return headless_core_seo_404_head_html();
+        }
+
         return '';
     }
 

@@ -76,6 +76,12 @@ try {
         if (function_exists('headless_core_send_security_headers')) {
             headless_core_send_security_headers();
         }
+        $hcPath = function_exists('headless_core_seo_request_path')
+            ? headless_core_seo_request_path()
+            : (string) parse_url((string) ($_SERVER['REQUEST_URI'] ?? '/'), PHP_URL_PATH);
+        if (function_exists('headless_core_seo_should_404') && headless_core_seo_should_404($hcPath)) {
+            http_response_code(404);
+        }
     }
 
     $hcSent = true;
